@@ -23,6 +23,8 @@ import com.tomtom.sdk.map.display.ui.currentlocation.CurrentLocationButton
 
 class MainActivity : AppCompatActivity() {
 
+    var mode: Int = 0
+
     lateinit var topMapView: MapView
     lateinit var bottomMapView: MapView
     lateinit var customSurfaceView: CustomSurfaceView
@@ -38,6 +40,9 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
+        mode = intent.getIntExtra("mode", 0)
+        assert(mode in 1..3)
+
         val topContainer = findViewById<FrameLayout>(R.id.layout_top)
         val bottomContainer = findViewById<FrameLayout>(R.id.layout_bottom)
 
@@ -45,78 +50,50 @@ class MainActivity : AppCompatActivity() {
             mapKey = BuildConfig.TOMTOM_API_KEY,
             renderToTexture = false
         )
-        topMapView = MapView(this, opts)
-        topMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
-        topContainer.addView(topMapView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
 
-        bottomMapView = MapView(this, opts)
-        bottomMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
-        customSurfaceView = CustomSurfaceView(this) { _, event ->
-            bottomMapView.onTouchEvent(event)
-        }
-        bottomContainer.addView(customSurfaceView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-
-        topMapView.onCreate(savedInstanceState)
-        bottomMapView.onCreate(savedInstanceState)
-
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onDestroy(owner: LifecycleOwner) {
-                super.onDestroy(owner)
-                topMapView.onDestroy()
-                bottomMapView.onDestroy()
+        if (mode and 1 != 0) {
+            topMapView = MapView(this, opts)
+            topMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
+            topContainer.addView(topMapView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            topMapView.onCreate(savedInstanceState)
+            manageMapLifecycle(topMapView)
+            topMapView.getMapAsync { map ->
+                topMap = map
+                topMap.moveCamera(CameraOptions(position = GeoPoint(52.376372, 4.908066), zoom = 14.0))
+                topMap.showTrafficFlow()
+                topMap.showTrafficIncidents()
             }
-
-            override fun onPause(owner: LifecycleOwner) {
-                super.onPause(owner)
-                topMapView.onPause()
-                bottomMapView.onPause()
-            }
-
-            override fun onResume(owner: LifecycleOwner) {
-                super.onResume(owner)
-                topMapView.onResume()
-                bottomMapView.onResume()
-            }
-
-            override fun onStart(owner: LifecycleOwner) {
-                super.onStart(owner)
-                topMapView.onStart()
-                bottomMapView.onStart()
-            }
-
-            override fun onStop(owner: LifecycleOwner) {
-                super.onStop(owner)
-                topMapView.onStop()
-                bottomMapView.onStop()
-            }
-        })
-
-        topMapView.getMapAsync { map ->
-            topMap = map
-            topMap.moveCamera(CameraOptions(position = GeoPoint(52.376372, 4.908066), zoom = 14.0))
-            topMap.showTrafficFlow()
-            topMap.showTrafficIncidents()
-        }
-        bottomMapView.getMapAsync { map ->
-            bottomMap = map
-            bottomMap.moveCamera(CameraOptions(position = GeoPoint(52.376372, 4.908066), zoom = 14.0))
-            bottomMap.showTrafficFlow()
-            bottomMap.showTrafficIncidents()
         }
 
-        customSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) {
-                setupVirtualDisplay(bottomContainer)
+        if (mode and 2 != 0) {
+            bottomMapView = MapView(this, opts)
+            bottomMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
+            customSurfaceView = CustomSurfaceView(this) { _, event ->
+                bottomMapView.onTouchEvent(event)
             }
-
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-
+            bottomContainer.addView(customSurfaceView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            bottomMapView.onCreate(savedInstanceState)
+            manageMapLifecycle(bottomMapView)
+            bottomMapView.getMapAsync { map ->
+                bottomMap = map
+                bottomMap.moveCamera(CameraOptions(position = GeoPoint(52.376372, 4.908066), zoom = 14.0))
+                bottomMap.showTrafficFlow()
+                bottomMap.showTrafficIncidents()
             }
+            customSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    setupVirtualDisplay(bottomContainer)
+                }
 
-            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
 
-            }
-        })
+                }
+
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+
+                }
+            })
+        }
     }
 
     private fun setupVirtualDisplay(bottomContainer: FrameLayout) {
@@ -143,10 +120,39 @@ class MainActivity : AppCompatActivity() {
         ))
     }
 
+    private fun manageMapLifecycle(mapView: MapView) {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                super.onDestroy(owner)
+                mapView.onDestroy()
+            }
+
+            override fun onPause(owner: LifecycleOwner) {
+                super.onPause(owner)
+                mapView.onPause()
+            }
+
+            override fun onResume(owner: LifecycleOwner) {
+                super.onResume(owner)
+                mapView.onResume()
+            }
+
+            override fun onStart(owner: LifecycleOwner) {
+                super.onStart(owner)
+                mapView.onStart()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                super.onStop(owner)
+                mapView.onStop()
+            }
+        })
+    }
+
     override fun onDestroy() {
+        if (mode and 2 != 0) {
+            virtualDisplay?.release()
+        }
         super.onDestroy()
-        topMapView.onDestroy()
-        bottomMapView.onDestroy()
-        virtualDisplay?.release()
     }
 }
