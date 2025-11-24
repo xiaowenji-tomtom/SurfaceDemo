@@ -12,6 +12,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SurfaceDemo">
         <activity
+            android:name=".MapActivity"
+            android:exported="false" />
+        <activity
             android:name=".MenuActivity"
             android:exported="true">
             <intent-filter>
@@ -20,11 +23,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
         <activity
             android:name=".MainActivity"
-            android:exported="false">
+            android:exported="false"></activity>
 
-        </activity>
+        <service
+            android:name=".TouchEventService"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.tomtom.surfacedemo.ITouchEventService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

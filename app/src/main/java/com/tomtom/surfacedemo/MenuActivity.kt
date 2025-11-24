@@ -28,6 +28,10 @@ class MenuActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_surface_display).setOnClickListener { _ ->
             launchMapDemo(2)
         }
+        findViewById<Button>(R.id.btn_ipc_demo).setOnClickListener { _ ->
+            val intent = Intent(this, MapActivity::class.java)
+            startActivity(intent)
+        }
     }
 
     private fun launchMapDemo(mode: Int) {

@@ -6,6 +6,8 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.SurfaceHolder
@@ -33,6 +35,9 @@ class MainActivity : AppCompatActivity() {
     lateinit var bottomMap: TomTomMap
 
     private var virtualDisplay: VirtualDisplay? = null
+
+//    lateinit var topFlingTester: AutoFlingTester
+//    lateinit var bottomFlingTester: AutoFlingTester
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,6 +68,11 @@ class MainActivity : AppCompatActivity() {
                 topMap.showTrafficFlow()
                 topMap.showTrafficIncidents()
             }
+//            topFlingTester = AutoFlingTester(
+//                targetView = topMapView,
+//                flingDirection = AutoFlingTester.FlingDirection.VERTICAL_UP,
+//                flingVelocity = 5000f
+//            )
         }
 
         if (mode and 2 != 0) {
@@ -93,7 +103,21 @@ class MainActivity : AppCompatActivity() {
 
                 }
             })
+//            bottomFlingTester = AutoFlingTester(
+//                targetView = customSurfaceView,
+//                flingDirection = AutoFlingTester.FlingDirection.VERTICAL_UP,
+//                flingVelocity = 5000f
+//            )
         }
+
+//        Handler(Looper.getMainLooper()).postDelayed({
+//            if (mode and 1 != 0) {
+//                topFlingTester.startTest()
+//            }
+//            if (mode and 2 != 0) {
+//                bottomFlingTester.startTest()
+//            }
+//        }, 5000)
     }
 
     private fun setupVirtualDisplay(bottomContainer: FrameLayout) {

@@ -30,4 +30,11 @@
         android:text="Surface Display"
         tools:ignore="HardcodedText" />
 
+    <Button
+        android:id="@+id/btn_ipc_demo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="IPC Demo"
+        tools:ignore="HardcodedText" />
+
 </LinearLayout>
