@@ -16,12 +16,57 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import com.tomtom.sdk.location.GeoPoint
 import com.tomtom.sdk.map.display.MapOptions
 import com.tomtom.sdk.map.display.TomTomMap
-import com.tomtom.sdk.map.display.camera.CameraOptions
 import com.tomtom.sdk.map.display.ui.MapView
 import com.tomtom.sdk.map.display.ui.currentlocation.CurrentLocationButton
+import com.tomtom.sdk.routing.online.OnlineRoutePlanner
+import com.tomtom.sdk.routing.options.Itinerary
+import com.tomtom.sdk.routing.options.RouteInformationMode
+import com.tomtom.sdk.routing.options.RoutePlanningOptions
+import com.tomtom.sdk.routing.options.calculation.AlternativeRoutesOptions
+import com.tomtom.sdk.routing.options.guidance.ExtendedSections
+import com.tomtom.sdk.routing.options.guidance.GuidanceOptions
+import com.tomtom.sdk.routing.options.guidance.RoadShieldReferences
+import com.tomtom.sdk.datamanagement.navigationtile.NavigationTileStore
+import com.tomtom.sdk.datamanagement.navigationtile.NavigationTileStoreConfiguration
+import com.tomtom.sdk.navigation.online.Configuration
+import com.tomtom.sdk.navigation.online.OnlineTomTomNavigationFactory
+import java.util.Date
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import com.tomtom.sdk.map.display.route.RouteOptions
+import com.tomtom.sdk.location.mapmatched.MapMatchedLocationProvider
+import com.tomtom.sdk.location.simulation.SimulationLocationProvider
+import com.tomtom.sdk.location.simulation.strategy.InterpolationStrategy
+import com.tomtom.sdk.location.GeoLocation
+import com.tomtom.sdk.location.LocationProvider
+import com.tomtom.sdk.location.OnLocationUpdateListener
+import com.tomtom.sdk.location.android.AndroidLocationProvider
+import com.tomtom.sdk.location.android.AndroidLocationProviderConfig
+import com.tomtom.quantity.Distance
+import com.tomtom.quantity.Speed
+import com.tomtom.sdk.navigation.TomTomNavigation
+import com.tomtom.sdk.navigation.ProgressUpdatedListener
+import com.tomtom.sdk.routing.RoutePlanningCallback
+import com.tomtom.sdk.routing.RoutePlanningResponse
+import com.tomtom.sdk.routing.RoutingFailure
+import com.tomtom.sdk.routing.route.Route
+import com.tomtom.sdk.map.display.camera.CameraOptions
+import com.tomtom.sdk.map.display.camera.CameraTrackingMode
+import com.tomtom.sdk.map.display.location.LocationMarkerOptions
+import com.tomtom.sdk.navigation.RoutePlan
+import com.tomtom.sdk.navigation.NavigationOptions
+import com.tomtom.sdk.navigation.RouteAddedListener
+import com.tomtom.sdk.navigation.RouteAddedReason
+import com.tomtom.sdk.map.display.route.Instruction
+import com.tomtom.sdk.navigation.guidance.InstructionPhase
+import com.tomtom.sdk.navigation.guidance.instruction.GuidanceInstruction
+import com.tomtom.sdk.location.GeoPoint
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.TextView
+import android.view.ViewGroup
+import android.graphics.Color
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,10 +101,21 @@ class MainActivity : AppCompatActivity() {
             renderToTexture = false
         )
 
+        val configuration = android.content.res.Configuration(this.resources.configuration)
+        configuration.densityDpi = 320
+        val context = this.createConfigurationContext(configuration)
+
         if (mode and 1 != 0) {
-            topMapView = MapView(this, opts)
+            topMapView = MapView(context, opts)
             topMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
             topContainer.addView(topMapView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            val textView = TextView(this).apply {
+                layoutParams = ViewGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                text = "Direct Rendering"
+                setTextColor(Color.BLACK)
+                setBackgroundColor(Color.YELLOW)
+            }
+            topContainer.addView(textView)
             topMapView.onCreate(savedInstanceState)
             manageMapLifecycle(topMapView)
             topMapView.getMapAsync { map ->
@@ -76,12 +132,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (mode and 2 != 0) {
-            bottomMapView = MapView(this, opts)
+            bottomMapView = MapView(context, opts)
             bottomMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
             customSurfaceView = CustomSurfaceView(this) { _, event ->
                 bottomMapView.onTouchEvent(event)
             }
             bottomContainer.addView(customSurfaceView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            val textView = TextView(this).apply {
+                layoutParams = ViewGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                text = "Virtual Display"
+                setTextColor(Color.BLACK)
+                setBackgroundColor(Color.YELLOW)
+            }
+            bottomContainer.addView(textView)
             bottomMapView.onCreate(savedInstanceState)
             manageMapLifecycle(bottomMapView)
             bottomMapView.getMapAsync { map ->
@@ -118,6 +181,118 @@ class MainActivity : AppCompatActivity() {
 //                bottomFlingTester.startTest()
 //            }
 //        }, 5000)
+
+        startNavigation()
+    }
+
+    private val tileStore: NavigationTileStore by lazy {
+        NavigationTileStore.create(this, NavigationTileStoreConfiguration(BuildConfig.TOMTOM_API_KEY))
+    }
+
+    lateinit var navigation: TomTomNavigation
+
+    private val progressUpdatedListener = ProgressUpdatedListener {
+        println("progress update: $it")
+    }
+
+    private fun startNavigation() {
+        val routePlanner = OnlineRoutePlanner.create(this, BuildConfig.TOMTOM_API_KEY)
+        val origin = GeoPoint(52.376372, 4.908066)
+        val destination = GeoPoint(52.35431565529639, 4.84742157617968)
+        val routePlanningOptions = RoutePlanningOptions(
+            itinerary = Itinerary(origin, destination),
+            mode = RouteInformationMode.Complete,
+            guidanceOptions = GuidanceOptions(extendedSections = ExtendedSections.All, roadShieldReferences = RoadShieldReferences.All)
+        )
+        routePlanner.planRoute(routePlanningOptions, object : RoutePlanningCallback {
+            override fun onRoutePlanned(route: Route) {
+                println("route: $route")
+                Thread.sleep(30 * 1000)
+                runOnUiThread {
+                    val base = Date().time
+                    val strategy = InterpolationStrategy(
+                        locations = route.geometry.withIndex().map { GeoLocation(it.value, time = base + it.index * 2000) },
+                        startDelay = 1.seconds,
+                        broadcastDelay = 200.milliseconds,
+                        currentSpeed = Speed.metersPerSecond(60)
+                    )
+                    val simuLocationProvider = SimulationLocationProvider.create(strategy)
+                    simuLocationProvider.enable()
+
+                    navigation = OnlineTomTomNavigationFactory.create(Configuration(this@MainActivity, tileStore, simuLocationProvider, routePlanner))
+                    navigation.addProgressUpdatedListener(progressUpdatedListener)
+                    navigation.addRouteAddedListener(routeAddedListener)
+
+                    val routePlan = RoutePlan(route, routePlanningOptions)
+                    val navigationOptions = NavigationOptions(routePlan)
+                    navigation.start(navigationOptions)
+                    val mmLocationProvider = MapMatchedLocationProvider(navigation)
+                    mmLocationProvider.enable()
+
+                    if (mode and 1 != 0) {
+                        topMap.cameraTrackingMode = CameraTrackingMode.FollowRouteDirection
+                        topMap.enableLocationMarker(LocationMarkerOptions(LocationMarkerOptions.Type.Chevron))
+                        topMap.setLocationProvider(mmLocationProvider)
+                    }
+                    if (mode and 2 != 0) {
+                        bottomMap.cameraTrackingMode = CameraTrackingMode.FollowRouteDirection
+                        bottomMap.enableLocationMarker(LocationMarkerOptions(LocationMarkerOptions.Type.Chevron))
+                        bottomMap.setLocationProvider(mmLocationProvider)
+                    }
+                }
+            }
+
+            override fun onFailure(failure: RoutingFailure) {
+
+            }
+
+            override fun onSuccess(result: RoutePlanningResponse) {
+                println("route planning success")
+            }
+        })
+    }
+
+    private val routeAddedListener by lazy {
+        RouteAddedListener { route, _, routeAddedReason ->
+            if (routeAddedReason !is RouteAddedReason.NavigationStarted) {
+                drawRoute(
+                    route = route,
+                    color = RouteOptions.DEFAULT_COLOR,
+                    withDepartureMarker = false,
+                    withZoom = false
+                )
+            }
+        }
+    }
+
+    private fun drawRoute(
+        route: Route,
+        color: Int = RouteOptions.DEFAULT_COLOR,
+        withDepartureMarker: Boolean = true,
+        withZoom: Boolean = true
+    ) {
+        val instructions = route.legs
+            .flatMap { routeLeg -> routeLeg.instructions }
+            .map {
+                Instruction(
+                    routeOffset = it.routeOffset
+                )
+            }
+        val routeOptions = RouteOptions(
+            geometry = route.geometry,
+            destinationMarkerVisible = true,
+            departureMarkerVisible = withDepartureMarker,
+            instructions = instructions,
+            routeOffset = route.routePoints.map { it.routeOffset },
+            color = color,
+            tag = route.id.toString()
+        )
+        topMap.addRoute(routeOptions)
+        bottomMap.addRoute(routeOptions)
+        if (withZoom) {
+            topMap.zoomToRoutes(100)
+            bottomMap.zoomToRoutes(100)
+        }
     }
 
     private fun setupVirtualDisplay(bottomContainer: FrameLayout) {
