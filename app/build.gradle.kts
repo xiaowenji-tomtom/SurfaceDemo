@@ -54,7 +54,7 @@ android {
 }
 
 dependencies {
-    val tomtomVersion = "1.25.11"
+    val tomtomVersion = "1.26.3"
     implementation("com.tomtom.sdk.maps:map-display:$tomtomVersion")
     implementation("com.tomtom.sdk.location:provider-android:$tomtomVersion")
     implementation("com.tomtom.sdk.location:provider-simulation:$tomtomVersion")

@@ -92,15 +92,19 @@ class MainActivity : AppCompatActivity() {
             }
             customSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
-                    setupVirtualDisplay(bottomContainer)
+                    if (virtualDisplay == null) {
+                        setupVirtualDisplay(bottomContainer)
+                    } else {
+                        virtualDisplay?.surface = holder.surface
+                    }
                 }
 
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-
+                    println("surfaceChanged ${holder.surface} $format $width x $height")
                 }
 
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
-
+                    virtualDisplay?.surface = null
                 }
             })
 //            bottomFlingTester = AutoFlingTester(
