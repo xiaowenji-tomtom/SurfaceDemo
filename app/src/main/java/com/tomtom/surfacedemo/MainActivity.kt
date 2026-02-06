@@ -16,28 +16,28 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.tomtom.sdk.init.TomTomSdk
+import com.tomtom.sdk.annotations.InternalTomTomSdkApi
 import com.tomtom.sdk.location.GeoPoint
 import com.tomtom.sdk.map.display.MapOptions
+import com.tomtom.sdk.map.display.StandardDisplayEngine
 import com.tomtom.sdk.map.display.TomTomMap
+import com.tomtom.sdk.map.display.annotation.ExperimentalRendererApi
 import com.tomtom.sdk.map.display.camera.CameraOptions
+import com.tomtom.sdk.map.display.camera.InitialCameraOptions
 import com.tomtom.sdk.map.display.ui.MapView
 import com.tomtom.sdk.map.display.ui.currentlocation.CurrentLocationButton
 
+@OptIn(ExperimentalRendererApi::class, InternalTomTomSdkApi::class)
 class MainActivity : AppCompatActivity() {
 
     var mode: Int = 0
 
     lateinit var topMapView: MapView
-    lateinit var bottomMapView: MapView
     lateinit var customSurfaceView: CustomSurfaceView
 
     lateinit var topMap: TomTomMap
     lateinit var bottomMap: TomTomMap
-
-    private var virtualDisplay: VirtualDisplay? = null
-
-//    lateinit var topFlingTester: AutoFlingTester
-//    lateinit var bottomFlingTester: AutoFlingTester
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,84 +68,44 @@ class MainActivity : AppCompatActivity() {
                 topMap.showTrafficFlow()
                 topMap.showTrafficIncidents()
             }
-//            topFlingTester = AutoFlingTester(
-//                targetView = topMapView,
-//                flingDirection = AutoFlingTester.FlingDirection.VERTICAL_UP,
-//                flingVelocity = 5000f
-//            )
         }
 
         if (mode and 2 != 0) {
-            bottomMapView = MapView(this, opts)
-            bottomMapView.currentLocationButton.visibilityPolicy = CurrentLocationButton.VisibilityPolicy.Invisible
-            customSurfaceView = CustomSurfaceView(this) { _, event ->
-                bottomMapView.onTouchEvent(event)
+            val displayEngine = StandardDisplayEngine(application, BuildConfig.TOMTOM_API_KEY, TomTomSdk.sdkContext)
+            val displayManager = application.getSystemService(DISPLAY_SERVICE) as DisplayManager
+            val display = displayManager.getDisplay(display.displayId)
+            val displayContext = application.createDisplayContext(display)
+            val uiContext = displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+            val renderer = displayEngine.createRenderer(uiContext, InitialCameraOptions.LocationBased(
+                GeoPoint(52.376372, 4.908066)
+            ))
+
+            val customSurfaceView = CustomSurfaceView(this) { _, event ->
+                renderer.handleMotionEvent(event)
             }
             bottomContainer.addView(customSurfaceView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            bottomMapView.onCreate(savedInstanceState)
-            manageMapLifecycle(bottomMapView)
-            bottomMapView.getMapAsync { map ->
+
+            customSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    renderer.attach(holder.surface)
+                }
+
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                    renderer.setSurfaceParameters(format, width, height)
+                }
+
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    renderer.detach()
+                }
+            })
+
+            renderer.getMapAsync { map ->
                 bottomMap = map
                 bottomMap.moveCamera(CameraOptions(position = GeoPoint(52.376372, 4.908066), zoom = 14.0))
                 bottomMap.showTrafficFlow()
                 bottomMap.showTrafficIncidents()
             }
-            customSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-                override fun surfaceCreated(holder: SurfaceHolder) {
-                    if (virtualDisplay == null) {
-                        setupVirtualDisplay(bottomContainer)
-                    } else {
-                        virtualDisplay?.surface = holder.surface
-                    }
-                }
-
-                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                    println("surfaceChanged ${holder.surface} $format $width x $height")
-                }
-
-                override fun surfaceDestroyed(holder: SurfaceHolder) {
-                    virtualDisplay?.surface = null
-                }
-            })
-//            bottomFlingTester = AutoFlingTester(
-//                targetView = customSurfaceView,
-//                flingDirection = AutoFlingTester.FlingDirection.VERTICAL_UP,
-//                flingVelocity = 5000f
-//            )
         }
-
-//        Handler(Looper.getMainLooper()).postDelayed({
-//            if (mode and 1 != 0) {
-//                topFlingTester.startTest()
-//            }
-//            if (mode and 2 != 0) {
-//                bottomFlingTester.startTest()
-//            }
-//        }, 5000)
-    }
-
-    private fun setupVirtualDisplay(bottomContainer: FrameLayout) {
-        val displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        virtualDisplay = displayManager.createVirtualDisplay(
-            "VD",
-            bottomContainer.width,
-            bottomContainer.height,
-            resources.displayMetrics.densityDpi,
-            customSurfaceView.holder.surface,
-            0
-        )
-
-        val virtualDisplayContext = createDisplayContext(virtualDisplay!!.display)
-        val windowManager = virtualDisplayContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        windowManager.addView(bottomMapView, WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            0,
-            0,
-            WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION,
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.OPAQUE,
-        ))
     }
 
     private fun manageMapLifecycle(mapView: MapView) {
@@ -178,9 +138,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (mode and 2 != 0) {
-            virtualDisplay?.release()
-        }
         super.onDestroy()
     }
 }

@@ -11,18 +11,26 @@ android {
     namespace = "com.tomtom.surfacedemo"
     compileSdk = 36
 
+
     defaultConfig {
         applicationId = "com.tomtom.surfacedemo"
-        minSdk = 26
+        minSdk = 30
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+
+        missingDimensionStrategy("tomtom-sdk-version", "extended")
     }
 
     buildFeatures {
         aidl = true
+        buildConfig = true
     }
 
     sourceSets {
@@ -45,24 +53,27 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
-    buildFeatures {
-        buildConfig = true
-    }
     buildTypes.configureEach {
         buildConfigField("String", "TOMTOM_API_KEY", "\"$tomtomApiKey\"")
     }
 }
 
 dependencies {
-    val tomtomVersion = "1.26.3"
-    implementation("com.tomtom.sdk.maps:map-display:$tomtomVersion")
-    implementation("com.tomtom.sdk.location:provider-android:$tomtomVersion")
-    implementation("com.tomtom.sdk.location:provider-simulation:$tomtomVersion")
-    implementation("com.tomtom.sdk.location:provider-map-matched:$tomtomVersion")
-    implementation("com.tomtom.sdk.search:search-online:$tomtomVersion")
-    implementation("com.tomtom.sdk.routing:route-planner-online:$tomtomVersion")
-    implementation("com.tomtom.sdk.navigation:navigation-online:$tomtomVersion")
-    implementation("com.tomtom.sdk.navigation:route-replanner-online:$tomtomVersion")
+    val tomtomVersion = "2.3.0-dev367.0b6f68cc"
+    implementation("com.tomtom.sdk.common:core:$tomtomVersion")
+    implementation("com.tomtom.sdk.maps:map-display-common:$tomtomVersion")
+    implementation("com.tomtom.sdk.maps:map-display-standard:$tomtomVersion")
+    implementation("com.tomtom.sdk.routing:routing-common:$tomtomVersion")
+    implementation("com.tomtom.sdk.navigation:navigation:$tomtomVersion")
+    implementation("com.tomtom.sdk:init:$tomtomVersion")
+    implementation("com.tomtom.sdk:feature-toggle:${tomtomVersion}")
+    implementation("com.tomtom.sdk.search:search:${tomtomVersion}")
+    implementation("com.tomtom.sdk.search:reverse-geocoder:${tomtomVersion}")
+    implementation("com.tomtom.sdk.routing:route-planner:${tomtomVersion}")
+    implementation("com.tomtom.sdk.maps:map-display-style-provider-offline:${tomtomVersion}")
+    implementation("com.tomtom.sdk.datamanagement:data-store:${tomtomVersion}")
+    implementation("com.tomtom.sdk.maps.visualization:navigation:${tomtomVersion}")
+    implementation("com.tomtom.sdk.location:provider-android:${tomtomVersion}")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

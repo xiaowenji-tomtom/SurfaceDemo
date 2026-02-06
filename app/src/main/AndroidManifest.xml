@@ -12,6 +12,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SurfaceDemo">
         <activity
+            android:name=".SurfaceActivity"
+            android:exported="false" />
+        <activity
             android:name=".MapActivity"
             android:exported="false" />
         <activity
@@ -23,10 +26,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
         <activity
             android:name=".MainActivity"
-            android:exported="false"></activity>
+            android:exported="false" />
 
         <service
             android:name=".TouchEventService"
